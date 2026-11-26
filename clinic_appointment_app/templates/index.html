@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clinic Appointment Booking</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem auto; max-width: 680px; padding: 0 1rem; }
+    label { display: block; margin-top: 1rem; }
+    input, select, button { box-sizing: border-box; font: inherit; margin-top: 0.35rem; padding: 0.5rem; width: 100%; }
+    button { cursor: pointer; margin-top: 1.25rem; }
+    #message { min-height: 1.5rem; }
+    li { margin: 0.6rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Clinic Appointment Booking</h1>
+  <form id="appointment-form">
+    <label>
+      Patient name
+      <input name="patient_name" required maxlength="100">
+    </label>
+    <label>
+      Doctor
+      <select name="doctor_id" id="doctor" required>
+        <option value="">Loading doctors...</option>
+      </select>
+    </label>
+    <label>
+      Appointment date
+      <input name="date" type="date" required>
+    </label>
+    <label>
+      Appointment time
+      <input name="time" type="time" required>
+    </label>
+    <button type="submit">Book appointment</button>
+  </form>
+
+  <p id="message" role="status"></p>
+  <h2>Appointments</h2>
+  <ul id="appointments"></ul>
+
+  <script>
+    const form = document.querySelector("#appointment-form");
+    const doctorSelect = document.querySelector("#doctor");
+    const message = document.querySelector("#message");
+    const appointmentsList = document.querySelector("#appointments");
+
+    async function loadDoctors() {
+      try {
+        const response = await fetch("/doctors");
+        if (!response.ok) throw new Error("Could not load doctors.");
+        const doctors = await response.json();
+        doctorSelect.replaceChildren(new Option("Select a doctor", ""));
+        for (const doctor of doctors) {
+          doctorSelect.add(new Option(`${doctor.Doctor_Name} (${doctor.Doctor_ID})`, doctor.Doctor_ID));
+        }
+      } catch (error) {
+        doctorSelect.replaceChildren(new Option("Doctors unavailable. Start app.py and refresh.", ""));
+        throw error;
+      }
+    }
+
+    async function loadAppointments() {
+      const response = await fetch("/appointments");
+      if (!response.ok) throw new Error("Could not load appointments.");
+      const appointments = await response.json();
+      appointmentsList.replaceChildren();
+      for (const appointment of appointments) {
+        const item = document.createElement("li");
+        item.textContent = `${appointment.Patient_Name} — ${appointment.Doctor_Name} — ${appointment.Appointment_Date} at ${appointment.Appointment_Time}`;
+        appointmentsList.append(item);
+      }
+      if (appointments.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = "No appointments booked yet.";
+        appointmentsList.append(item);
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      message.textContent = "";
+      const formData = new FormData(form);
+      const booking = Object.fromEntries(formData.entries());
+      try {
+        const response = await fetch("/appointment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(booking)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not book appointment.");
+        message.textContent = result.message;
+        form.reset();
+        await loadAppointments();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+    Promise.all([loadDoctors(), loadAppointments()]).catch((error) => {
+      message.textContent = error.message;
+    });
+  </script>
+</body>
+</html>

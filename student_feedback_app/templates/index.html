@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Course Feedback</title>
+  <style>
+    body {
+      background: #f3f6fa;
+      color: #202b3c;
+      font-family: Arial, sans-serif;
+      line-height: 1.5;
+      margin: 0;
+      padding: 2rem 1rem;
+    }
+    main {
+      background: white;
+      border-radius: 10px;
+      margin: 0 auto;
+      max-width: 650px;
+      padding: 1.5rem;
+    }
+    label { display: block; margin-top: 1rem; }
+    input, select, textarea, button {
+      box-sizing: border-box;
+      font: inherit;
+      margin-top: 0.35rem;
+      padding: 0.65rem;
+      width: 100%;
+    }
+    textarea { min-height: 100px; resize: vertical; }
+    button { background: #2457a7; border: 0; border-radius: 5px; color: white; cursor: pointer; margin-top: 1.25rem; }
+    #message { min-height: 1.5rem; }
+    .feedback-card { border-top: 1px solid #d8dee8; padding: 0.75rem 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Student Course Feedback</h1>
+    <form id="feedback-form">
+      <label>
+        Student name
+        <input name="student_name" required maxlength="100">
+      </label>
+      <label>
+        Course name
+        <input name="course_name" required maxlength="100">
+      </label>
+      <label>
+        Rating
+        <select name="rating" required>
+          <option value="">Choose a rating</option>
+          <option value="1">1 - Poor</option>
+          <option value="2">2 - Fair</option>
+          <option value="3">3 - Good</option>
+          <option value="4">4 - Very good</option>
+          <option value="5">5 - Excellent</option>
+        </select>
+      </label>
+      <label>
+        Comments
+        <textarea name="comments" required maxlength="2000"></textarea>
+      </label>
+      <button type="submit">Submit feedback</button>
+    </form>
+
+    <p id="message" role="status" aria-live="polite"></p>
+    <h2>Submitted feedback</h2>
+    <section id="feedback-list" aria-live="polite"></section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#feedback-form");
+    const message = document.querySelector("#message");
+    const feedbackList = document.querySelector("#feedback-list");
+
+    async function loadFeedback() {
+      const response = await fetch("/feedback");
+      const records = await response.json();
+      if (!response.ok) throw new Error(records.error || "Could not load feedback.");
+
+      feedbackList.replaceChildren();
+      if (records.length === 0) {
+        feedbackList.textContent = "No feedback has been submitted yet.";
+        return;
+      }
+
+      for (const record of records) {
+        const card = document.createElement("article");
+        card.className = "feedback-card";
+        const heading = document.createElement("h3");
+        heading.textContent = `${record.Course_Name} — ${record.Rating}/5`;
+        const student = document.createElement("p");
+        student.textContent = `Student: ${record.Student_Name}`;
+        const comments = document.createElement("p");
+        comments.textContent = record.Comments;
+        card.append(heading, student, comments);
+        feedbackList.append(card);
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      message.textContent = "";
+      const formData = new FormData(form);
+      const feedback = Object.fromEntries(formData.entries());
+      feedback.rating = Number(feedback.rating);
+
+      try {
+        const response = await fetch("/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(feedback)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not submit feedback.");
+
+        message.textContent = result.message;
+        form.reset();
+        await loadFeedback();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+    loadFeedback().catch((error) => {
+      message.textContent = error.message;
+    });
+  </script>
+</body>
+</html>
